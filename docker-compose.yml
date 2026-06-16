@@ -1,0 +1,64 @@
+version: '3.8'
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      SA_PASSWORD: "Your_password123"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433" 
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "Your_password123", "-Q", "select 1"]
+      interval: 10s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  productservice:
+    build: ./src/ProductService
+    depends_on:
+      - sqlserver
+      - rabbitmq
+    environment:
+      - PRODUCT_DB_CONN=Server=sqlserver,1433;Database=ProductDB;User=sa;Password=Your_password123;
+      - RABBITMQ_HOST=rabbitmq
+      - JWT_SECRET=dev_shared_secret_change_me
+    ports:
+      - "5001:5001"
+
+  orderservice:
+    build: ./src/OrderService
+    depends_on:
+      - sqlserver
+      - rabbitmq
+    environment:
+      - ORDER_DB_CONN=Server=sqlserver,1433;Database=OrderDB;User=sa;Password=Your_password123;
+      - RABBITMQ_HOST=rabbitmq
+      - JWT_SECRET=dev_shared_secret_change_me
+    ports:
+      - "5002:5002"
+
+  userservice:
+    build: ./src/UserService
+    depends_on:
+      - sqlserver
+      - rabbitmq
+    environment:
+      - USER_DB_CONN=Server=sqlserver,1433;Database=UserDB;User=sa;Password=Your_password123;
+      - RABBITMQ_HOST=rabbitmq
+      - JWT_SECRET=dev_shared_secret_change_me
+    ports:
+      - "5003:5003"
+
+  gateway:
+    build: ./src/Gateway
+    depends_on:
+      - productservice
+      - orderservice
+      - userservice
+    ports:
+      - "8080:80"
